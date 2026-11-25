@@ -1,27 +1,28 @@
 // Auction page: list and create auctions, watch one live, place maximum (proxy) bids, follow the winner's order.
 import { useEffect, useState } from 'react';
-import { postJson } from './api.js';
-import { useOpenAuctions } from './hooks.js';
-import AuctionList from './components/AuctionList.jsx';
-import CreateAuction from './components/CreateAuction.jsx';
-import AuctionDetail from './components/AuctionDetail.jsx';
+import { postJson } from './api.ts';
+import { useOpenAuctions } from './hooks.ts';
+import type { Auction, CreateAuctionForm } from './types.ts';
+import AuctionList from './components/AuctionList.tsx';
+import CreateAuction from './components/CreateAuction.tsx';
+import AuctionDetail from './components/AuctionDetail.tsx';
 
-function initialBidder() {
+function initialBidder(): string {
   try { return localStorage.getItem('bidder') || `bidder-${Math.random().toString(36).slice(2, 6)}`; }
   catch { return `bidder-${Math.random().toString(36).slice(2, 6)}`; }
 }
 
 export default function App() {
   const [me, setMe] = useState(initialBidder);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [auctions, refresh] = useOpenAuctions();
 
   useEffect(() => {
     try { localStorage.setItem('bidder', me.trim()); } catch { /* private mode: name just isn't remembered */ }
   }, [me]);
 
-  async function create(form) {
-    const { ok, body } = await postJson('/auctions', {
+  async function create(form: CreateAuctionForm) {
+    const { ok, body } = await postJson<Auction>('/auctions', {
       sellerId: me.trim(), productId: `item-${Date.now().toString(36)}`, title: form.title,
       startPrice: Number(form.startPrice), durationSeconds: Number(form.durationSeconds),
     });

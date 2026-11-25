@@ -1,7 +1,8 @@
-import { remaining } from '../api.js';
-import { useNow } from '../hooks.js';
+import { remaining } from '../api.ts';
+import { useNow } from '../hooks.ts';
+import type { Auction } from '../types.ts';
 
-export default function Countdown({ auction }) {
+export default function Countdown({ auction }: { auction: Auction }) {
   const now = useNow(250);
   if (auction.status !== 'OPEN') return <div className="timer ended">Ended</div>;
   const { text, soon } = remaining(auction.endsAt, now);

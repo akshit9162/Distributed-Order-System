@@ -1,6 +1,13 @@
-import { money } from '../api.js';
+import { money } from '../api.ts';
+import type { Auction } from '../types.ts';
 
-export default function AuctionList({ auctions, selected, onOpen }) {
+interface Props {
+  auctions: Auction[];
+  selected: string | null;
+  onOpen: (id: string) => void;
+}
+
+export default function AuctionList({ auctions, selected, onOpen }: Props) {
   return (
     <div className="panel">
       <h2>Open auctions</h2>

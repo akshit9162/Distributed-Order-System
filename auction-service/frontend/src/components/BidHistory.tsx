@@ -1,8 +1,10 @@
-import { money } from '../api.js';
+import { money } from '../api.ts';
 
-const RESULT = { OUTBID: 'outbid by proxy', MAX_RAISED: 'raised maximum' };
+import type { Bid } from '../types.ts';
 
-export default function BidHistory({ bids, me }) {
+const RESULT: Partial<Record<Bid['outcome'], string>> = { OUTBID: 'outbid by proxy', MAX_RAISED: 'raised maximum' };
+
+export default function BidHistory({ bids, me }: { bids: Bid[]; me: string }) {
   return (
     <>
       <h3>Bid history</h3>

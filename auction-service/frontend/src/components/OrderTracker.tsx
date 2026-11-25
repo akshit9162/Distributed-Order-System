@@ -1,6 +1,7 @@
-import { STEPS, trackerView } from '../tracker.js';
+import { STEPS, trackerView } from '../tracker.ts';
+import type { Auction, OrderTracking } from '../types.ts';
 
-export default function OrderTracker({ auction, order }) {
+export default function OrderTracker({ auction, order }: { auction: Auction; order: OrderTracking | null }) {
   const { marks, note } = trackerView(auction, order);
   return (
     <div className="tracker">

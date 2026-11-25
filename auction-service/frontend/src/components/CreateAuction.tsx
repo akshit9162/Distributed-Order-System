@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
+import type { CreateAuctionForm } from '../types.ts';
 
-export default function CreateAuction({ onCreate }) {
-  const [form, setForm] = useState({ title: 'Vintage film camera', startPrice: '10.00', durationSeconds: '120' });
-  const field = (name) => ({ name, value: form[name], onChange: (e) => setForm({ ...form, [name]: e.target.value }) });
+export default function CreateAuction({ onCreate }: { onCreate: (form: CreateAuctionForm) => void }) {
+  const [form, setForm] = useState<CreateAuctionForm>({ title: 'Vintage film camera', startPrice: '10.00', durationSeconds: '120' });
+  const field = (name: keyof CreateAuctionForm) => ({ name, value: form[name], onChange: (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [name]: e.target.value }) });
 
   return (
     <div className="panel">

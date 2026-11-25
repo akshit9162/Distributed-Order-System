@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bidMessage, remaining } from '../api.js';
-import { isSettled, trackerView } from '../tracker.js';
+import { bidMessage, remaining } from '../api.ts';
+import { isSettled, trackerView } from '../tracker.ts';
+import type { Auction, OrderTracking } from '../types.ts';
+
+const track = (t: Partial<OrderTracking> & Pick<OrderTracking, 'state'>): OrderTracking =>
+  ({ orderId: null, orderStatus: null, updatedAt: null, ...t });
 
 describe('bidMessage', () => {
   it('turns each outcome into a banner or an inline hint', () => {
@@ -23,22 +27,25 @@ describe('remaining', () => {
 });
 
 describe('trackerView', () => {
-  const auction = { leaderId: 'alice', currentPrice: 26 };
+  const auction: Auction = {
+    id: 'a1', title: 'Leica M6', productId: 'camera-1', sellerId: 'sam', startPrice: 10, currentPrice: 26,
+    minimumNextBid: null, leaderId: 'alice', bidCount: 3, endsAt: '2026-10-23T12:00:00Z', status: 'SOLD',
+  };
   it('walks the SAGA steps', () => {
-    expect(trackerView(auction, { state: 'NOT_CREATED_YET' }).marks).toEqual(['done', 'active', '', '', '']);
-    expect(trackerView(auction, { state: 'FOUND', orderStatus: 'INVENTORY_RESERVED' }).marks).toEqual(['done', 'done', 'done', 'active', '']);
-    const done = trackerView(auction, { state: 'FOUND', orderStatus: 'COMPLETED', orderId: '22de3a57-xxxx' });
+    expect(trackerView(auction, track({ state: 'NOT_CREATED_YET' })).marks).toEqual(['done', 'active', '', '', '']);
+    expect(trackerView(auction, track({ state: 'FOUND', orderStatus: 'INVENTORY_RESERVED' })).marks).toEqual(['done', 'done', 'done', 'active', '']);
+    const done = trackerView(auction, track({ state: 'FOUND', orderStatus: 'COMPLETED', orderId: '22de3a57-xxxx' }));
     expect(done.marks.every((m) => m === 'done')).toBe(true);
     expect(done.note).toBe('Done: order 22de3a57 completed for alice at $26.00.');
   });
   it('shows a failed payment as compensated', () => {
-    const v = trackerView(auction, { state: 'FOUND', orderStatus: 'ROLLED_BACK' });
+    const v = trackerView(auction, track({ state: 'FOUND', orderStatus: 'ROLLED_BACK' }));
     expect(v.marks[3]).toBe('failed');
     expect(v.note).toMatch(/compensating transaction/);
   });
   it('knows when to stop polling', () => {
-    expect(isSettled({ state: 'FOUND', orderStatus: 'COMPLETED' })).toBe(true);
-    expect(isSettled({ state: 'FOUND', orderStatus: 'PENDING' })).toBe(false);
-    expect(isSettled({ state: 'NOT_CREATED_YET' })).toBe(false);
+    expect(isSettled(track({ state: 'FOUND', orderStatus: 'COMPLETED' }))).toBe(true);
+    expect(isSettled(track({ state: 'FOUND', orderStatus: 'PENDING' }))).toBe(false);
+    expect(isSettled(track({ state: 'NOT_CREATED_YET' }))).toBe(false);
   });
 });

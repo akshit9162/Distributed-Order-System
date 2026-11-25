@@ -1,24 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import { money } from '../api.js';
-import { useBids, useLiveAuction, useWinnerOrder } from '../hooks.js';
-import BidForm from './BidForm.jsx';
-import BidHistory from './BidHistory.jsx';
-import Countdown from './Countdown.jsx';
-import OrderTracker from './OrderTracker.jsx';
+import { money } from '../api.ts';
+import { useBids, useLiveAuction, useWinnerOrder } from '../hooks.ts';
+import BidForm from './BidForm.tsx';
+import BidHistory from './BidHistory.tsx';
+import Countdown from './Countdown.tsx';
+import OrderTracker from './OrderTracker.tsx';
+import type { BidOutcomeView } from './BidForm.tsx';
 
-export default function AuctionDetail({ id, me, onChange }) {
+type Notice = { kind: 'win' | 'lose' | 'info'; text: string };
+
+interface Props {
+  id: string;
+  me: string;
+  onChange: () => void;
+}
+
+export default function AuctionDetail({ id, me, onChange }: Props) {
   const auction = useLiveAuction(id);
   const bids = useBids(id, auction ? `${auction.bidCount}-${auction.status}` : '');
   const order = useWinnerOrder(auction);
-  const [notice, setNotice] = useState(null);   // banner from a bid result or from being outbid
-  const [hint, setHint] = useState(null);       // inline message from the last bid, e.g. "too low"
-  const lastLeader = useRef(null);
+  const [notice, setNotice] = useState<Notice | null>(null);   // banner from a bid result or from being outbid
+  const [hint, setHint] = useState<{ text: string; error: boolean } | null>(null);       // inline message from the last bid, e.g. "too low"
+  const lastLeader = useRef<string | null | undefined>(undefined);   // undefined until the first update
 
   // Each pushed update: notice "you've been outbid", clear the last bid's hint, refresh the list on the left.
   useEffect(() => {
     if (!auction) return;
     const prev = lastLeader.current;
-    if (prev !== null && prev !== auction.leaderId && prev === me && auction.status === 'OPEN') {
+    if (prev !== undefined && prev !== auction.leaderId && prev === me && auction.status === 'OPEN') {
       setNotice({ kind: 'lose', text: `You've been outbid. The price is now ${money(auction.currentPrice)}.` });
     }
     lastLeader.current = auction.leaderId;
@@ -29,7 +38,7 @@ export default function AuctionDetail({ id, me, onChange }) {
   if (!auction) return <section className="panel detail placeholder"><p>Loading…</p></section>;
 
   const open = auction.status === 'OPEN';
-  let banner = notice;
+  let banner: Notice | null = notice;
   if (auction.status === 'SOLD') {
     banner = auction.leaderId === me
       ? { kind: 'win', text: `You won at ${money(auction.currentPrice)}. Follow your order below.` }
@@ -42,8 +51,8 @@ export default function AuctionDetail({ id, me, onChange }) {
     ? 'You are winning. You can raise your maximum without raising the price.'
     : `Minimum bid: ${money(auction.minimumNextBid)}`;
 
-  function onBid(result) {
-    if (result.banner) setNotice({ kind: result.banner, text: result.text });
+  function onBid(result: BidOutcomeView) {
+    if (result.banner) setNotice({ kind: result.banner, text: result.text ?? '' });
     setHint(result.hint ? { text: result.hint, error: result.error } : null);
   }
 

@@ -1,0 +1,35 @@
+name: k8s
+# Deploys the whole system to a throwaway kind cluster with the Helm chart, checks every pod comes up, then
+# loads order-service until its HPA scales out. The numbers are in the run summary and the k8s-results artifact.
+on:
+  push:
+    branches: [main]
+    paths: [deploy/**, "*-service/**", .github/workflows/k8s.yml]
+  workflow_dispatch:
+concurrency: { group: k8s, cancel-in-progress: true }
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+        with:
+          install_only: true
+      - name: Build images, create the cluster, install the chart
+        run: deploy/kind-up.sh
+      - name: Load order-service until it scales out
+        run: LOG=results DURATION=180 WORKERS=16 deploy/hpa-demo.sh
+      - name: Report
+        if: always()
+        run: |
+          mkdir -p results
+          kubectl get pods,hpa -o wide > results/cluster.txt 2>&1 || true
+          kubectl get events --sort-by=.lastTimestamp > results/events.txt 2>&1 || true
+          { echo '### Load test on kind'; echo '```'; cat results/summary.txt 2>/dev/null || echo "no summary"; echo '```';
+            echo '```'; cat results/hpa.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k8s-results
+          path: results/

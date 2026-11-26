@@ -36,3 +36,17 @@ order-service-url: ${ORDER_SERVICE_URL:http://localhost:8081}   # where winners'
 logging:
   level:
     com.akshit: INFO
+
+# Health probes for Kubernetes (/actuator/health/liveness, /readiness) and metrics for Prometheus.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

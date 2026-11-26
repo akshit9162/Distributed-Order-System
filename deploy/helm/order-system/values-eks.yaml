@@ -1,0 +1,23 @@
+# EKS overrides: images from ECR, LoadBalancer services instead of NodePorts, more replicas, gp3 volumes.
+image:
+  registry: REPLACE_WITH_ECR_REGISTRY/   # output of terraform: ecr_registry
+  tag: "1.0.0"
+  pullPolicy: Always
+
+services:
+  order-service:
+    autoscaling: { enabled: true, min: 2, max: 10, cpu: 60 }
+  inventory-service:
+    autoscaling: { enabled: true, min: 2, max: 6, cpu: 60 }
+  payment-service:
+    autoscaling: { enabled: true, min: 2, max: 6, cpu: 60 }
+
+resources:
+  requests: { cpu: 250m, memory: 512Mi }
+  limits: { cpu: "1", memory: 1Gi }
+javaOpts: -XX:MaxRAMPercentage=70
+
+exposeWith: LoadBalancer
+storageClass: gp3
+postgres: { storage: 20Gi }
+mysql: { storage: 20Gi }

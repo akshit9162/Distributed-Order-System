@@ -54,7 +54,7 @@ confirmed? --- Kafka: payment-confirmed --- rejected? --- Kafka: payment-rejecte
                                             (the compensating transaction)
 ```
 
-Each service has its own Postgres database and its own copy of the Kafka event classes (no shared library). This keeps the services independently deployable, at the cost of some duplication — the standard trade-off in microservice architectures.
+Each service has its own database (PostgreSQL for order, inventory and auction; MySQL for payment) and its own copy of the Kafka event classes (no shared library). This keeps the services independently deployable, at the cost of some duplication — the standard trade-off in microservice architectures.
 
 ## Concurrency safety
 
@@ -161,7 +161,48 @@ the stream) run with `npm test` in `auction-service/frontend`.
 
 The full stack has been deployed and verified end-to-end on a single AWS EC2 instance (Ubuntu, t3.medium) running the same `docker-compose.yml` used locally — Kafka, Postgres, Redis, and all three services as containers on one box. An order was placed and confirmed `COMPLETED` from an external client hitting the instance's public IP.
 
-For a production-style deployment with managed services, Terraform in `/terraform` provisions RDS Postgres, ElastiCache Redis, MSK Serverless (Kafka), ECR repositories, and an ECS Fargate cluster — see `terraform/README.md`.
+An earlier Terraform setup for ECS Fargate with RDS, ElastiCache and MSK Serverless was removed in `b1df2f1`; `git show b1df2f1^:terraform/main.tf` recovers it. The current cloud path is EKS, in `deploy/terraform/eks` (see the Kubernetes section).
+
+## Kubernetes: Helm, autoscaling, Prometheus and Grafana
+
+`deploy/helm/order-system` is one Helm chart for the whole system:
+
+- **Services.** The four services get a Deployment and Service each, from one template looped over `values.yaml`.
+  Each has startup, liveness and readiness probes on Spring Actuator, and CPU-based HorizontalPodAutoscalers
+  (order 1–4 pods, inventory and payment 1–3).
+- **Data.** PostgreSQL (order, inventory, auction) and MySQL (payment) run as StatefulSets with persistent volumes.
+  Kafka runs in KRaft mode, so there is no ZooKeeper. A post-install Job creates the 7 SAGA topics with 3 partitions each.
+  Database credentials come from a Secret.
+- **Monitoring.** Prometheus finds every pod annotated `prometheus.io/scrape` and reads Micrometer metrics from
+  `/actuator/prometheus`. Grafana starts with a provisioned dashboard: requests/s, p99 latency, pods per service,
+  CPU, JVM heap and Kafka consumption.
+
+**Local (kind):**
+
+```bash
+deploy/kind-up.sh        # build images, create the cluster, install metrics-server + the chart, wait for ready
+deploy/hpa-demo.sh       # load POST /orders and watch the order-service HPA scale out
+deploy/kind-up.sh --down
+```
+
+Auction page: http://localhost:8084 · order API: http://localhost:8081 · Grafana: http://localhost:3000 · Prometheus: http://localhost:9090
+
+KIND_RESULTS
+
+**AWS (EKS):** `deploy/terraform/eks` creates the following (~$0.30/h while running; `terraform destroy` stops the cost):
+
+- a VPC across two availability zones;
+- an EKS 1.31 cluster with a managed node group;
+- the EBS CSI driver and metrics-server add-ons;
+- one ECR repository per service.
+
+```bash
+cd deploy/terraform/eks && terraform init && terraform apply
+$(terraform output -raw kubeconfig_command) && kubectl apply -f gp3-storageclass.yaml
+# push the four images to $(terraform output -raw ecr_registry), then:
+helm install orders deploy/helm/order-system -f deploy/helm/order-system/values-eks.yaml \
+  --set image.registry=$(terraform output -raw ecr_registry) --set database.password=...
+```
 
 ## Running it locally
 
@@ -206,7 +247,7 @@ The auction service alone also runs without Docker: `cd auction-service && mvn s
 
 ## Tech stack
 
-Java 17, Spring Boot 3.3, Spring Kafka, Spring Data JPA, PostgreSQL, Redis, Server-Sent Events, React, Vite, Vitest, JavaScript, Docker + Docker Compose, JUnit 5, GitHub Actions, AWS EC2.
+Java 17, Spring Boot 3.3, Spring Kafka, Spring Data JPA, PostgreSQL, MySQL (payments), Redis, Server-Sent Events, React, TypeScript, Vite, Vitest, Docker + Docker Compose, Kubernetes, Helm, Prometheus, Grafana, Terraform (EKS), JUnit 5, GitHub Actions, AWS EC2.
 
 ## Contributors
 

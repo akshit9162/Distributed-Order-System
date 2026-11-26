@@ -1,0 +1,11 @@
+# One-node kind cluster. Port 30080 on the node (the auction page) and 30300 (Grafana) are forwarded to localhost.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: orders
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8084 }
+      - { containerPort: 30081, hostPort: 8081 }
+      - { containerPort: 30300, hostPort: 3000 }
+      - { containerPort: 30090, hostPort: 9090 }

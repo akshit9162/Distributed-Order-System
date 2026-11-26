@@ -55,12 +55,28 @@ services:
     environment:
       POSTGRES_USER: orderapp
       POSTGRES_PASSWORD: orderapp
-      POSTGRES_MULTIPLE_DATABASES: orderdb,inventorydb,paymentdb,auctiondb
+      POSTGRES_MULTIPLE_DATABASES: orderdb,inventorydb,auctiondb
     ports:
       - "5432:5432"
     volumes:
       - ./infra/init-multiple-dbs.sh:/docker-entrypoint-initdb.d/init-multiple-dbs.sh
       - pgdata:/var/lib/postgresql/data
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: paymentdb
+      MYSQL_USER: orderapp
+      MYSQL_PASSWORD: orderapp
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uorderapp", "-porderapp"]
+      interval: 5s
+      retries: 20
+    volumes:
+      - mysqldata:/var/lib/mysql
 
   redis:
     image: redis:7-alpine
@@ -105,14 +121,14 @@ services:
     restart: on-failure   # depends_on waits for start, not readiness; retry until dependencies answer
     build: ./payment-service
     depends_on:
-      postgres:
-        condition: service_started
+      mysql:
+        condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
     ports:
       - "8083:8083"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/paymentdb
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/paymentdb
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
 
   auction-service:
@@ -135,3 +151,4 @@ services:
 
 volumes:
   pgdata:
+  mysqldata:

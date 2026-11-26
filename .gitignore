@@ -7,3 +7,7 @@ node_modules/
 .env
 .impeccable/
 .hallmark/
+
+# Terraform working files
+.terraform/
+*.tfstate*

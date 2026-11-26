@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  labels: {{- include "os.labels" . | nindent 4 }}
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector:
+    matchLabels: { app: mysql }
+  template:
+    metadata:
+      labels: { app: mysql }
+    spec:
+      containers:
+        - name: mysql
+          image: {{ .Values.mysql.image }}
+          args: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]   # small footprint for a laptop
+          ports: [{ name: mysql, containerPort: 3306 }]
+          env:
+            - { name: MYSQL_DATABASE, value: {{ .Values.mysql.database }} }
+            - name: MYSQL_USER
+              valueFrom: { secretKeyRef: { name: db-credentials, key: username } }
+            - name: MYSQL_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-credentials, key: password } }
+            - { name: MYSQL_RANDOM_ROOT_PASSWORD, value: "yes" }
+          readinessProbe:
+            exec: { command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -u\"$MYSQL_USER\" -p\"$MYSQL_PASSWORD\""] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/mysql }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.mysql.storage }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  labels: {{- include "os.labels" . | nindent 4 }}
+spec:
+  selector: { app: mysql }
+  ports: [{ port: 3306, targetPort: mysql }]

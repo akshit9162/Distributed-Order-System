@@ -1,0 +1,6 @@
+apiVersion: v2
+name: order-system
+description: Order SAGA microservices (order, inventory, payment, auction) with Kafka, PostgreSQL, MySQL, Redis, Prometheus and Grafana
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

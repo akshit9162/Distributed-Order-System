@@ -1,0 +1,72 @@
+# Defaults are sized for a laptop kind cluster. values-eks.yaml overrides them for EKS.
+
+image:
+  registry: ""          # e.g. 123456789012.dkr.ecr.ap-south-1.amazonaws.com/ on EKS; empty for images loaded into kind
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# The four Spring Boot services. Each gets a Deployment, a Service, and (if autoscaling.enabled) an HPA.
+services:
+  order-service:
+    port: 8081
+    nodePort: 30081
+    db: postgres/orderdb
+    redis: true
+    autoscaling: { enabled: true, min: 1, max: 4, cpu: 60 }
+  inventory-service:
+    port: 8082
+    db: postgres/inventorydb
+    redis: true
+    autoscaling: { enabled: true, min: 1, max: 3, cpu: 60 }
+  payment-service:
+    port: 8083
+    db: mysql/paymentdb
+    autoscaling: { enabled: true, min: 1, max: 3, cpu: 60 }
+  auction-service:
+    port: 8084
+    nodePort: 30080
+    db: postgres/auctiondb
+    env:
+      ORDER_SERVICE_URL: http://order-service:8081
+      TZ: UTC
+    autoscaling: { enabled: false }
+
+# Applies to every service. Requests drive HPA percentages; the JVM heap follows the memory limit.
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { cpu: "1", memory: 512Mi }
+javaOpts: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+
+database:
+  user: orderapp
+  password: orderapp     # demo only; on EKS supply it with --set or an external secret
+
+postgres:
+  image: postgres:16
+  databases: [orderdb, inventorydb, auctiondb]
+  storage: 1Gi
+
+mysql:
+  image: mysql:8.4
+  database: paymentdb
+  storage: 1Gi
+
+redis:
+  image: redis:7-alpine
+
+kafka:
+  image: apache/kafka:3.8.0
+  heap: -Xmx384m -Xms384m
+  partitions: 3
+  topics: [order-created, order-rolled-back, inventory-reserved, inventory-rejected, payment-confirmed, payment-rejected, auction-won]
+
+monitoring:
+  enabled: true
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    nodePort: 30090
+  grafana:
+    image: grafana/grafana:11.2.0
+    nodePort: 30300
+
+storageClass: ""        # default class: "standard" on kind, gp3 on EKS
